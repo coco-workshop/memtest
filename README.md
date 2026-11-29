@@ -31,12 +31,16 @@ Size is detected at start-up in 512K steps. Video always stays in bank 0.
 
 | Option | Values |
 |--------|--------|
-| CPU speed | Normal 0.89 MHz, Fast 1.79 MHz, Turbo 2.86 MHz (GIME-Z 3.2×: writes `$5A` to `$FFD9`; a stock GIME just runs at Fast) |
+| CPU speed | Normal 0.89 MHz, Fast 1.79 MHz, Turbo 2.86 MHz (GIME-Z 3.2×: writes `$5A` to `$FFD9`; offered only when a GIME-Z is detected) |
 | 6309 native mode | Off / On. Available only when a 6309 is detected; works with any speed |
 | Passes | Continuous, 1, 2, 5, 10, 25, 100 |
 | Stop after errors | Never, 1, 10, 100, 1000. When reached the run pauses with `ERR LIM` |
 | First / last 512K bank | Limits the run to a range of banks |
 | Tests | Each test can be switched on or off |
+
+The menu shows the CPU (6809/6309), the GIME type, and the measured clock for the current setting.
+
+**GIME-Z detection:** a 13-cycle loop is counted over one video field. Field sync comes from the PIA0 CB1 flag (`$FF03` bit 7), so no interrupts are needed. This is done at Fast, then again after writing `$5A` to `$FFD9`. If the second count is more than 1.25× the first, the chip is a GIME-Z. The MHz readout assumes 60 Hz, so a 50 Hz PAL machine reads about 20% high. Detection compares two measurements, so it works on PAL as well.
 
 Use UP/DOWN to select, LEFT/RIGHT to change, and ENTER to start.
 

@@ -130,7 +130,8 @@ ST2     LDA     ,U+
         CMPB    #$FF
         BEQ     ST3
         INC     IS6309
-ST3     JSR     DETECT
+ST3     JSR     GZDET
+        JSR     DETECT
         LDA     #$80            ; graphics, 1 line/row
         STA     VMODE
         LDA     #$3E            ; 200 lines, 160 bytes/row, 16 colours
@@ -207,6 +208,18 @@ MENU    LDS     #STACK
 MN1     JSR     PRSTR
         LDD     #C_LGRY*256+C_BLK
         JSR     SETCOL
+        LDU     #S_GIME
+        JSR     PRSTR
+        LDD     #C_WHT*256+C_BLK
+        JSR     SETCOL
+        LDU     #S_GSTD
+        TST     ISGZ
+        BEQ     MN1A
+        LDU     #S_GZ
+MN1A    JSR     PRSTR
+        JSR     SHOWMHZ
+        LDD     #C_LGRY*256+C_BLK
+        JSR     SETCOL
         LDD     #2*256+175
         STD     TCOL
         LDU     #S_MH1
@@ -216,6 +229,9 @@ MN1     JSR     PRSTR
         LDU     #S_MH2
         JSR     PRSTR
 ; option maxima
+        LDA     #1
+        ADDA    ISGZ
+        STA     OMAX+O_SPD
         LDA     IS6309
         STA     OMAX+O_NAT
         BNE     MN0
@@ -281,8 +297,9 @@ MNSET   LDX     #OPTS
 MNS0    LDA     OPTS+O_EB
         STA     OPTS+O_SB
 MNS1    JSR     SETSPD
+        JSR     SHOWMHZ
         JSR     DRAWALL
-        BRA     MNLP
+        LBRA     MNLP
 MN5     CMPA    #K_ENT
         LBNE     MNLP
         JMP     RUN
@@ -483,6 +500,103 @@ SS2     TST     IS6309
         RTS
 SS3     FCB     $11,$3D,$01     ; LDMD #1 (6309 native mode)
 SSX     RTS
+
+; ---------------------------------------------------------------------------
+; Clock measurement: count a 13-cycle loop over one video field, timed by
+; the PIA0 CB1 field-sync flag ($FF03 bit 7, cleared by reading $FF02).
+; Needs no interrupts. X = count (0 if no field sync seen).
+;   0.89 MHz ~1147, 1.79 MHz ~2295, 2.86 MHz ~3670  (60 Hz)
+; ---------------------------------------------------------------------------
+MEASURE LDA     $FF02
+        LDX     #0
+MS1     LEAX    1,X
+        BEQ     MSX             ; timeout - no field sync
+        LDA     $FF03
+        BPL     MS1
+        LDA     $FF02
+        LDX     #0
+MS2     LEAX    1,X             ; 5
+        LDA     $FF03           ; 5
+        BPL     MS2             ; 3
+MSX     RTS
+
+; GZDET - GIME-Z present if writing $5A to $FFD9 runs >1.25x faster than fast
+GZDET   CLR     ISGZ
+        CLRA
+        STA     $FFD9
+        JSR     MEASURE
+        STX     CNTF
+        LDA     #$5A
+        STA     $FFD9
+        JSR     MEASURE
+        STX     CNTT
+        CLRA
+        STA     $FFD9
+        LDD     CNTF
+        BEQ     GZX
+        LSRA
+        RORB
+        LSRA
+        RORB
+        ADDD    CNTF            ; 1.25 x fast count
+        CMPD    CNTT
+        BHS     GZX
+        INC     ISGZ
+GZX     RTS
+
+; SHOWMHZ - measure current clock and show it on the menu CPU line
+SHOWMHZ LDD     #C_YEL*256+C_BLK
+        JSR     SETCOL
+        LDD     #32*256+26
+        STD     TCOL
+        JSR     MEASURE
+        TFR     X,D
+        CMPD    #0
+        BNE     MZ1
+        LDU     #S_MZUNK
+        JMP     PRSTR
+MZ1     PSHS    D               ; hundredths of MHz = count * 5 / 64
+        LSLB
+        ROLA
+        LSLB
+        ROLA
+        ADDD    ,S++
+        LSRA
+        RORB
+        LSRA
+        RORB
+        LSRA
+        RORB
+        LSRA
+        RORB
+        LSRA
+        RORB
+        LSRA
+        RORB
+        LDX     #MZTAB
+MZ2     CLR     DIGIT
+MZ3     CMPD    ,X
+        BLO     MZ4
+        SUBD    ,X
+        INC     DIGIT
+        BRA     MZ3
+MZ4     PSHS    D
+        LDA     DIGIT
+        CMPA    #9
+        BLS     MZ5
+        LDA     #9
+MZ5     ADDA    #'0
+        JSR     PRCHR
+        CMPX    #MZTAB
+        BNE     MZ6
+        LDA     #'.
+        JSR     PRCHR
+MZ6     PULS    D
+        LEAX    2,X
+        CMPX    #MZTAB+6
+        BLO     MZ2
+        LDU     #S_MHZ
+        JMP     PRSTR
 
 ; ---------------------------------------------------------------------------
 ; Keyboard
@@ -1481,6 +1595,17 @@ S_NONAT FCC     "    "
         FCB     0
 S_6309  FCC     "HD6309"
         FCB     0
+S_GIME  FCC     " GIME:"
+        FCB     0
+S_GSTD  FCC     "STANDARD"
+        FCB     0
+S_GZ    FCC     "GIME-Z  "
+        FCB     0
+S_MHZ   FCC     "MHZ"
+        FCB     0
+S_MZUNK FCC     "?.??MHZ"
+        FCB     0
+MZTAB   FDB     100,10,1
 S_MH1   FCC     "UP/DOWN:SELECT  LEFT/RIGHT:CHANGE"
         FCB     0
 S_MH2   FCC     "ENTER:START TEST"
@@ -1660,6 +1785,9 @@ ERREXP  RMB     1
 ERRACT  RMB     1
 ERRADR  RMB     3
 IS6309  RMB     1
+ISGZ    RMB     1
+CNTF    RMB     2
+CNTT    RMB     2
 LASTK   RMB     1
 KCOL    RMB     1
 KROW    RMB     1

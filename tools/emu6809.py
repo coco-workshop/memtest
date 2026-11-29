@@ -4,12 +4,15 @@ Memory models: '128k', '512k', 'disto1m', 'disto2m', 'nocan8m'."""
 import sys
 
 class Machine:
-    def __init__(s, model='512k', faults=None, gimez=False, cpu6309=False):
+    def __init__(s, model='512k', faults=None, gimez=False, cpu6309=False, rev=87, pal=False):
         s.model = model
+        s.rev = rev                 # GIME revision: timer N runs N+2 ('86) / N+1 ('87) ticks
+        s.field_us = 20000.0 if pal else 16683.0
+        s.tmr_n = 0; s.tmr_next = None; s.tmr_flag = 0
         s.gimez = gimez
         s.mhz = 0.894886            # current CPU clock
         s.t_us = 0.0                # emulated time
-        s.next_fs = 16683.0         # next 60 Hz field sync
+        s.next_fs = s.field_us      # next field sync
         s.fsflag = 0
         s.nblocks = {'128k':16,'512k':64,'disto1m':128,'disto2m':256,'nocan4m':512,'nocan8m':1024}[model]
         s.ram = bytearray(s.nblocks * 8192)
@@ -35,6 +38,8 @@ class Machine:
             if a == 0xFF02:
                 s.fsflag = 0
                 return s.io[2]
+            if a == 0xFF92:
+                v = s.tmr_flag; s.tmr_flag = 0; return v
             if a == 0xFF03:
                 return (s.io[3] & 0x7F) | s.fsflag
             if a == 0xFF00:
@@ -57,6 +62,12 @@ class Machine:
                 val = v if s.model != '128k' and s.model != '512k' else v & 0x3F
                 s.mmu[r - 0xA0] = (hi << 8) | val
             if r == 0x9B: s.xbank = v
+            if r in (0x94, 0x95):
+                s.io[r] = v
+                s.tmr_n = ((s.io[0x94] & 15) << 8) | s.io[0x95]
+                ticks = s.tmr_n + (2 if s.rev == 86 else 1)
+                s.tmr_period = ticks / 3.579545
+                s.tmr_next = s.t_us + s.tmr_period if s.tmr_n and (s.io[0x91] & 0x20) else None
             if r == 0xD8: s.mhz = 0.894886
             if r == 0xD9: s.mhz = 2.863636 if (s.gimez and v == 0x5A) else 1.789773
             s.io[r] = v
@@ -229,7 +240,10 @@ class CPU:
         m = s.m
         m.t_us += 4.333 / m.mhz       # ~average cycles per instruction
         if m.t_us >= m.next_fs:
-            m.next_fs += 16683.0; m.fsflag = 0x80
+            m.next_fs += m.field_us; m.fsflag = 0x80
+        if m.tmr_next is not None and m.t_us >= m.tmr_next:
+            m.tmr_next += m.tmr_period
+            if m.io[0x92] & 0x20: m.tmr_flag |= 0x20
         op = s.fetch(); m.cycles += 4
         pre = 0
         if op in (0x10, 0x11): pre = op; op = s.fetch()

@@ -131,6 +131,7 @@ ST2     LDA     ,U+
         BEQ     ST3
         INC     IS6309
 ST3     JSR     GZDET
+        JSR     REVDET
         JSR     DETECT
         LDA     #$80            ; graphics, 1 line/row
         STA     VMODE
@@ -212,11 +213,8 @@ MN1     JSR     PRSTR
         JSR     PRSTR
         LDD     #C_WHT*256+C_BLK
         JSR     SETCOL
-        LDU     #S_GSTD
-        TST     ISGZ
-        BEQ     MN1A
-        LDU     #S_GZ
-MN1A    JSR     PRSTR
+        JSR     GIMENM
+        JSR     PRSTR
         JSR     SHOWMHZ
         LDD     #C_LGRY*256+C_BLK
         JSR     SETCOL
@@ -544,18 +542,112 @@ GZDET   CLR     ISGZ
         INC     ISGZ
 GZX     RTS
 
+; GIMENM - U = GIME type string: GIME86 / GIME87 by timer behaviour,
+; with -XYZ appended when turbo works (FPGA replacement, not an original)
+GIMENM  LDX     #GNTAB
+        LDA     GREV
+        CMPA    #86
+        BEQ     GN1
+        LEAX    2,X
+        CMPA    #87
+        BEQ     GN1
+        LEAX    2,X
+GN1     TST     ISGZ
+        BEQ     GN2
+        LEAX    6,X
+GN2     LDU     ,X
+        RTS
+
+; REVDET - tell a 1986 GIME from a 1987 GIME.
+; Timer value N runs N+2 ticks on an '86 GIME and N+1 on an '87 GIME
+; (3.58 MHz ticks).  With N=70 count timer events over one video field:
+; '86 = F/72, '87 = F/71 where F = field length in ticks.  F is known from
+; the fast-speed loop count (13 cycles = 26 ticks per loop), so the
+; midpoint threshold F/71.5 = CNTF*26/71.5 = CNTF*4/11 (works NTSC or PAL).
+;   NTSC: '86 ~830  '87 ~841  threshold ~835
+; CPU IRQ stays masked in CC; reading $FF92 acknowledges the timer flag.
+REVDET  CLR     GREV
+        LDD     CNTF
+        LBEQ    RVX             ; no field sync - can't measure
+        CLRA
+        STA     $FFD9           ; fast: poll loop must beat the timer
+        LDA     #$20
+        STA     INIT1           ; timer source 279 ns, task 0
+        STA     IRQEN           ; timer IRQ enable (CPU masks it)
+        LDA     #$6C
+        STA     INIT0           ; $4C + GIME IRQ enable
+        LDD     #70
+        STA     $FF94
+        STB     $FF95
+        LDA     $FF02
+RV1     LDA     $FF03           ; wait for field sync
+        BPL     RV1
+        LDA     $FF02
+        LDA     $FF92
+        LDX     #0
+RV2     LDA     $FF92           ; 5  read + acknowledge
+        ANDA    #$20            ; 2
+        BEQ     RV3             ; 3
+        LEAX    1,X             ; 5
+RV3     LDA     $FF03           ; 5
+        BPL     RV2             ; 3
+        CLR     $FF94           ; stop timer
+        CLR     $FF95
+        CLR     IRQEN
+        LDA     #$4C
+        STA     INIT0
+        CLR     INIT1
+        LDA     $FF92
+        STX     CNTR
+        LDD     CNTF            ; threshold = CNTF*4/11
+        LSLB
+        ROLA
+        LSLB
+        ROLA
+        LDX     #0
+RV4A    SUBD    #11
+        BCS     RV4B
+        LEAX    1,X
+        BRA     RV4A
+RV4B    TFR     X,D
+RV4     CMPD    CNTR
+        BHI     RV86            ; fewer events -> longer period -> '86
+        LDA     #87
+        BRA     RV5
+RV86    LDA     #86
+RV5     STA     GREV
+RVX     RTS
+
 ; SHOWMHZ - measure current clock and show it on the menu CPU line
 SHOWMHZ LDD     #C_YEL*256+C_BLK
         JSR     SETCOL
-        LDD     #32*256+26
+        LDD     #31*256+26
         STD     TCOL
-        JSR     MEASURE
-        TFR     X,D
+; PRMHZ - measure the real clock (in 6809 mode) and print it as d.ddMHZ
+PRMHZ   TST     IS6309
+        BEQ     PZ1
+        FCB     $11,$3D,$00     ; LDMD #0 while measuring
+PZ1     JSR     MEASURE
+        PSHS    X
+        JSR     SETSPD          ; restore native mode if selected
+        PULS    D
         CMPD    #0
         BNE     MZ1
         LDU     #S_MZUNK
         JMP     PRSTR
-MZ1     PSHS    D               ; hundredths of MHz = count * 5 / 64
+MZ1     LDX     CNTF            ; 50 Hz (PAL) field is 6/5 longer
+        CMPX    #2500
+        BLO     MZ1B
+        PSHS    D               ; count -= count/6
+        LDX     #0
+MZ1A    SUBD    #6
+        BCS     MZ1C
+        LEAX    1,X
+        BRA     MZ1A
+MZ1C    PULS    D
+        PSHS    X
+        SUBD    ,S++
+MZ1B    PSHS    D               ; hundredths of MHz = count * 5 / 64
         LSLB
         ROLA
         LSLB
@@ -1396,7 +1488,7 @@ DRAWUI  JSR     TITLE
         JSR     PRSTR
         LDD     #C_LGRY*256+C_BLK
         JSR     SETCOL
-        LDD     #26*256+Y_INFO
+        LDD     #24*256+Y_INFO
         STD     TCOL
         LDU     #S_CPU
         JSR     PRSTR
@@ -1467,13 +1559,9 @@ DU6     LDD     #0*256+Y_PASS
 ; SHOWSPD - CPU speed on info line
 SHOWSPD LDD     #C_WHT*256+C_BLK
         JSR     SETCOL
-        LDD     #30*256+Y_INFO
+        LDD     #28*256+Y_INFO
         STD     TCOL
-        LDX     #SPDNM
-        LDB     OPTS+O_SPD
-        LSLB
-        LDU     B,X
-        JSR     PRSTR
+        JSR     PRMHZ
         LDU     #S_NAT
         TST     OPTS+O_NAT
         BNE     SP1
@@ -1597,9 +1685,18 @@ S_6309  FCC     "HD6309"
         FCB     0
 S_GIME  FCC     " GIME:"
         FCB     0
-S_GSTD  FCC     "STANDARD"
+GNTAB   FDB     S_G86,S_G87,S_GUNK,S_G86X,S_G87X,S_GUNKX
+S_G86   FCC     "GIME86"
         FCB     0
-S_GZ    FCC     "GIME-Z  "
+S_G87   FCC     "GIME87"
+        FCB     0
+S_GUNK  FCC     "GIME??"
+        FCB     0
+S_G86X  FCC     "GIME86-XYZ"
+        FCB     0
+S_G87X  FCC     "GIME87-XYZ"
+        FCB     0
+S_GUNKX FCC     "GIME??-XYZ"
         FCB     0
 S_MHZ   FCC     "MHZ"
         FCB     0
@@ -1621,13 +1718,6 @@ SS_STOP FCC     "ERR LIM"
 SS_DONE FCC     "DONE   "
         FCB     0
 S_PAD   FCC     "               "
-        FCB     0
-SPDNM   FDB     SP_N,SP_F,SP_T
-SP_N    FCC     "NORMAL"
-        FCB     0
-SP_F    FCC     "FAST  "
-        FCB     0
-SP_T    FCC     "TURBO "
         FCB     0
 ; menu: label, value-name table (0 = hex digit), spare
 ITEMS   FDB     L_SPD,V_SPD,0
@@ -1664,11 +1754,11 @@ L_T4    FCC     "ADDRESS DATA    "
 L_T5    FCC     "VIDEO RAM BLOCKS"
         FCB     0
 V_SPD   FDB     VS0,VS1,VS2
-VS0     FCC     "NORMAL 0.89MHZ  "
+VS0     FCC     "0.89 MHZ        "
         FCB     0
-VS1     FCC     "FAST 1.79MHZ    "
+VS1     FCC     "1.79 MHZ        "
         FCB     0
-VS2     FCC     "TURBO 2.86 GIMEZ"
+VS2     FCC     "2.86 MHZ        "
         FCB     0
 V_NAT   FDB     VN0,VO1
 VN0     FCC     "OFF             "
@@ -1788,6 +1878,8 @@ IS6309  RMB     1
 ISGZ    RMB     1
 CNTF    RMB     2
 CNTT    RMB     2
+CNTR    RMB     2
+GREV    RMB     1
 LASTK   RMB     1
 KCOL    RMB     1
 KROW    RMB     1

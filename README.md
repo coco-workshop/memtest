@@ -38,9 +38,13 @@ Size is detected at start-up in 512K steps. Video always stays in bank 0.
 | First / last 512K bank | Limits the run to a range of banks |
 | Tests | Each test can be switched on or off |
 
-The menu shows the CPU (6809/6309), the GIME type, and the measured clock for the current setting.
+The menu shows the CPU (6809/6309), the GIME type, and the measured clock for the current setting. The run screen also shows the measured clock.
 
-**GIME-Z detection:** a 13-cycle loop is counted over one video field. Field sync comes from the PIA0 CB1 flag (`$FF03` bit 7), so no interrupts are needed. This is done at Fast, then again after writing `$5A` to `$FFD9`. If the second count is more than 1.25× the first, the chip is a GIME-Z. The MHz readout assumes 60 Hz, so a 50 Hz PAL machine reads about 20% high. Detection compares two measurements, so it works on PAL as well.
+GIME type is shown as `GIME86` or `GIME87`. `-XYZ` is added (for example `GIME87-XYZ`) when turbo works, which means an FPGA replacement such as GIME-X/Y/Z rather than an original chip.
+
+**GIME 86/87 detection:** the GIME timer is set to N=70 on the 3.58 MHz source. An '86 runs it for N+2 ticks and an '87 for N+1, so the timer-event count over one video field differs by about 1.4%. The CPU IRQ stays masked, and the flag is polled and acknowledged through `$FF92`. The threshold comes from the measured field length, so it works on NTSC and PAL. An FPGA GIME reports whichever timer behaviour it copies.
+
+**GIME-Z detection:** a 13-cycle loop is counted over one video field. Field sync comes from the PIA0 CB1 flag (`$FF03` bit 7), so no interrupts are needed. This is done at Fast, then again after writing `$5A` to `$FFD9`. If the second count is more than 1.25× the first, turbo works. On a 50 Hz machine the MHz readout is corrected using the measured field length.
 
 Use UP/DOWN to select, LEFT/RIGHT to change, and ENTER to start.
 
@@ -85,6 +89,7 @@ It also supports keyboard input and stuck-bit fault injection, and saves screens
 ```
 python3 tests/tA.py    # 2MB: menu, limits, injected fault, stop on error
 python3 tests/tB.py    # 8MB pause, 128K single pass (needs Pillow)
+python3 tests/tGime.py # GIME86/87 (NTSC+PAL) and -XYZ detection
 ```
 
 So far it has been tested only in this emulator, not in XRoar or on real hardware.

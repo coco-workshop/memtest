@@ -25,7 +25,9 @@ The program takes over the machine. Use reset to return to BASIC.
 | 1MB – 2MB | Disto-style boards | MMU register bits 7:6 |
 | up to 8MB | NoCan3-style boards | `$FF9B` bits 5:4, latched on the next MMU write |
 
-Size is detected at start-up in 512K steps. Video always stays in bank 0.
+Size is detected at start-up in 512K steps. Eight tags are written across the first block of each bank. A bank counts as present if at least 5 come back, so one bad cell can't hide it. Banks 0–3 are probed with the MMU bits only, with `$FF9B` left at 0. Banks 4–15 are probed through `$FF9B` only once all four answer. The menu's `BANKS:` line shows how many tags each bank returned (0–8). For example, `8800000000000000` means banks 2 and up did not respond. Video always stays in bank 0.
+
+Forcing a larger size is safe. Each pass begins with an alias check: any block that folds onto the program or screen RAM is marked bad and skipped. The uniqueness test then blames the block whose signature appeared somewhere else, so on a board that only decodes 1MB, banks 2–3 turn red, not banks 0–1.
 
 ## Menu
 
@@ -35,6 +37,7 @@ Size is detected at start-up in 512K steps. Video always stays in bank 0.
 | 6309 native mode | Off / On. Available only when a 6309 is detected; works with any speed |
 | Passes | Continuous, 1, 2, 5, 10, 25, 100 |
 | Stop after errors | Never, 1, 10, 100, 1000. When reached the run pauses with `ERR LIM` |
+| Memory size | AUTO (detected), or force 128K–8192K to test past what was detected |
 | First / last 512K bank | Limits the run to a range of banks |
 | Tests | Each test can be switched on or off |
 
@@ -60,6 +63,7 @@ When a run finishes, press SPACE to run again, or BREAK/ENTER for the menu.
 
 ## Tests
 
+0. **Alias check:** no block may fold onto the program or screen blocks.
 1. **Address uniqueness:** writes a signature to every block, then checks them all. This finds MMU, bank-select and address-line aliasing.
 2. **March 00/FF:** up(w0), up(r0,w1), down(r1,w0), up(r0).
 3. **March 55/AA:** the same march with checkerboard data.
@@ -90,6 +94,7 @@ It also supports keyboard input and stuck-bit fault injection, and saves screens
 python3 tests/tA.py    # 2MB: menu, limits, injected fault, stop on error
 python3 tests/tB.py    # 8MB pause, 128K single pass (needs Pillow)
 python3 tests/tGime.py # GIME86/87 (NTSC+PAL) and -XYZ detection
+python3 tests/tSize.py # size detection, bad tag cell, forced 2048K on a 1MB board
 ```
 
 So far it has been tested only in this emulator, not in XRoar or on real hardware.

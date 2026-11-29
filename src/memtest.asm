@@ -83,18 +83,19 @@ K_ENT   EQU     49
 K_BRK   EQU     51
 
 ; menu options (index into OPTS)
-NOPTS   EQU     11
+NOPTS   EQU     12
 O_SPD   EQU     0
 O_NAT   EQU     1
 O_PAS   EQU     2
 O_ERL   EQU     3
-O_SB    EQU     4
-O_EB    EQU     5
-O_T1    EQU     6
-O_T2    EQU     7
-O_T3    EQU     8
-O_T4    EQU     9
-O_T5    EQU     10
+O_MEM   EQU     4
+O_SB    EQU     5
+O_EB    EQU     6
+O_T1    EQU     7
+O_T2    EQU     8
+O_T3    EQU     9
+O_T4    EQU     10
+O_T5    EQU     11
 
         ORG     $0E00
 
@@ -158,9 +159,20 @@ ST5     LDA     ,X+
         STA     ,U+
         DECB
         BNE     ST5
-        LDA     NBANKS
-        DECA
-        STA     OPTS+O_EB
+        LDD     #128            ; detected size in K for the menu
+        TST     DETM128
+        BNE     ST6
+        LDA     DETBNK
+        LDB     #64
+        MUL
+        LSLB
+        ROLA
+        LSLB
+        ROLA
+        LSLB
+        ROLA
+ST6     STD     DETKB
+        JSR     APPLYSZ
         CLR     LASTK
         CLR     MSEL
 
@@ -185,7 +197,7 @@ MENU    LDS     #STACK
         JSR     PRSTR
         LDD     #C_WHT*256+C_BLK
         JSR     SETCOL
-        LDD     KBYTES
+        LDD     DETKB
         JSR     PRDECL
         LDA     #'K
         JSR     PRCHR
@@ -226,6 +238,17 @@ MN1     JSR     PRSTR
         STD     TCOL
         LDU     #S_MH2
         JSR     PRSTR
+        LDU     #S_DET
+        JSR     PRSTR
+        LDD     #C_WHT*256+C_BLK
+        JSR     SETCOL
+        LDX     #DETTAB
+        CLRB
+MND1    LDA     B,X
+        JSR     PRNIB
+        INCB
+        CMPB    #16
+        BLO     MND1
 ; option maxima
         LDA     #1
         ADDA    ISGZ
@@ -236,10 +259,6 @@ MN1     JSR     PRSTR
         LDX     #V_NA
         STX     ITEMS+O_NAT*6+2
 MN0
-        LDA     NBANKS
-        DECA
-        STA     OMAX+O_SB
-        STA     OMAX+O_EB
         JSR     DRAWALL
 MNLP    JSR     WAITKEY
         CMPA    #K_UP
@@ -283,6 +302,10 @@ MN4     CMPA    #K_RT
 MNSET   LDX     #OPTS
         LDB     MSEL
         STA     B,X
+        CMPB    #O_MEM
+        BNE     MNS2
+        JSR     APPLYSZ
+MNS2
 ; keep first bank <= last bank
         LDA     OPTS+O_SB
         CMPA    OPTS+O_EB
@@ -312,7 +335,7 @@ DA1     JSR     DRAWITM
 
 DRAWITM PSHS    D,X,U
         STA     TMPN
-        LDB     #12
+        LDB     #11
         MUL
         ADDB    #42
         STB     TROW
@@ -386,6 +409,10 @@ RN1     STD     ENDBLK
         STD     ERRCNT
         STD     BADBLK
         CLR     QUIET
+        LDX     #ALIASF
+RN2     CLR     ,X+
+        CMPX    #ALIASF+1024
+        BLO     RN2
         JSR     CLS
         JSR     INITST
         JSR     DRAWUI
@@ -397,6 +424,10 @@ PASSLP  LDD     PASS
         ADDD    #1
         STD     PASS
         JSR     SHOWPASS
+        LDU     #TN_ALI
+        JSR     SHOWTN
+        LDX     #ALCHK
+        JSR     FORNORM
         TST     OPTS+O_T1
         BEQ     PL1
         LDU     #TN_UNQ
@@ -564,7 +595,7 @@ GN2     LDU     ,X
 ; '86 = F/72, '87 = F/71 where F = field length in ticks.  F is known from
 ; the fast-speed loop count (13 cycles = 26 ticks per loop), so the
 ; midpoint threshold F/71.5 = CNTF*26/71.5 = CNTF*4/11 (works NTSC or PAL).
-;   NTSC: '86 ~830  '87 ~841  threshold ~835
+; Counted over 4 fields:  NTSC '86 ~3319  '87 ~3365  threshold ~3339
 ; CPU IRQ stays masked in CC; reading $FF92 acknowledges the timer flag.
 REVDET  CLR     GREV
         LDD     CNTF
@@ -584,6 +615,8 @@ RV1     LDA     $FF03           ; wait for field sync
         BPL     RV1
         LDA     $FF02
         LDA     $FF92
+        LDA     #4              ; count over 4 fields
+        STA     FLDS
         LDX     #0
 RV2     LDA     $FF92           ; 5  read + acknowledge
         ANDA    #$20            ; 2
@@ -591,6 +624,9 @@ RV2     LDA     $FF92           ; 5  read + acknowledge
         LEAX    1,X             ; 5
 RV3     LDA     $FF03           ; 5
         BPL     RV2             ; 3
+        LDA     $FF02
+        DEC     FLDS
+        BNE     RV2
         CLR     $FF94           ; stop timer
         CLR     $FF95
         CLR     IRQEN
@@ -599,7 +635,11 @@ RV3     LDA     $FF03           ; 5
         CLR     INIT1
         LDA     $FF92
         STX     CNTR
-        LDD     CNTF            ; threshold = CNTF*4/11
+        LDD     CNTF            ; threshold = 4 fields * CNTF*4/11
+        LSLB
+        ROLA
+        LSLB
+        ROLA
         LSLB
         ROLA
         LSLB
@@ -765,15 +805,55 @@ DL1     LEAX    -1,X
 ; ---------------------------------------------------------------------------
 ; DETECT - count 512K banks that respond uniquely, check 128K machine
 ; ---------------------------------------------------------------------------
-DETECT  LDA     #15
+DETECT  LDX     #DETTAB
+        LDB     #16
+DT0     CLR     ,X+
+        DECB
+        BNE     DT0
+; phase A: banks 0-3 with MMU bits 7:6 only ($FF9B stays 0), as on
+; Disto/Boomerang 2MB boards
+        LDA     #3
+        JSR     DETPASS
+        CMPA    #4
+        LBLO     DT3
+; phase B: all four found - probe NoCan3-style banks 4-15 via $FF9B
+        LDA     #15
+        JSR     DETPASS
+        CMPA    #4
+        LBHS     DT3
+        LDX     #DETTAB         ; phase B upset banks 0-3: redo phase A
+        LDB     #16
+DT0A    CLR     ,X+
+        DECB
+        BNE     DT0A
+        LDA     #3
+        JSR     DETPASS
+        LBRA     DT3
+
+; DETPASS - A = top bank.  Write 8 tags into the first block of banks
+; top..0 (highest first, so aliases get overwritten by the real bank),
+; read back 0..top into DETTAB, return A = banks from 0 with >= 5 of 8.
+DETPASS STA     TOPB
 DT1     STA     TMP
         LDB     #64
         MUL
         JSR     MAPWIN
         LDB     TMP
-        TFR     B,A
-        EORA    #$5A
-        STD     WIN
+        LSLB
+        LSLB
+        LSLB
+        STB     TMPB            ; bank*8
+        LDX     #WIN
+        CLRA
+DT1A    STA     TMPN
+        LDB     TMPB
+        ADDB    TMPN
+        EORB    #$5A
+        STB     ,X              ; 8 tags spread over the block
+        LEAX    $401,X
+        INCA
+        CMPA    #8
+        BLO     DT1A
         LDA     TMP
         DECA
         BPL     DT1
@@ -783,31 +863,49 @@ DT2     STA     TMP
         MUL
         JSR     MAPWIN
         LDB     TMP
-        TFR     B,A
-        EORA    #$5A
-        CMPD    WIN
-        BNE     DT3
-        LDA     TMP
+        LSLB
+        LSLB
+        LSLB
+        STB     TMPB
+        CLR     DCNT
+        LDX     #WIN
+        CLRA
+DT2A    STA     TMPN
+        LDB     TMPB
+        ADDB    TMPN
+        EORB    #$5A
+        CMPB    ,X
+        BNE     DT2B
+        INC     DCNT
+DT2B    LEAX    $401,X
+        LDA     TMPN
         INCA
-        STA     TMP
-        CMPA    #16
-        BLO     DT2
-DT3     LDA     TMP
+        CMPA    #8
+        BLO     DT2A
+        LDX     #DETTAB
+        LDB     TMP
+        LDA     DCNT
+        STA     B,X             ; tags found (0-8) for this bank
+        LDA     TMP
+        CMPA    TOPB
+        BHS     DT2C
+        INCA
+        BRA     DT2
+DT2C    CLRA                    ; count the run from bank 0
+        LDX     #DETTAB
+DT3A    LDB     A,X
+        CMPB    #5              ; majority: one bad cell can't hide a bank
+        BLO     DT3B
+        INCA
+        CMPA    TOPB
+        BLS     DT3A
+DT3B    RTS
+
+DT3     TSTA
         BNE     DT4
         LDA     #1
-DT4     STA     NBANKS
-        LDB     #64
-        MUL
-        STD     NBLKS
-        LSLB
-        ROLA
-        LSLB
-        ROLA
-        LSLB
-        ROLA
-        STD     KBYTES
-        CLR     MEM128
-        LDA     NBANKS
+DT4     STA     DETBNK
+        CLR     DETM128
         CMPA    #1
         BNE     DT5
         LDD     #$00
@@ -823,11 +921,49 @@ DT4     STA     NBANKS
         LDD     WIN
         CMPD    #$5678
         BNE     DT5
-        INC     MEM128
-        LDD     #128
-        STD     KBYTES
+        INC     DETM128
 DT5     LDD     #$3A
         JMP     MAPWIN
+
+; APPLYSZ - set NBANKS/NBLKS/KBYTES/MEM128 from the memory-size option
+; (AUTO = detected) and reset the bank range to the whole memory
+APPLYSZ LDA     OPTS+O_MEM
+        BNE     AS1
+        LDA     DETBNK
+        LDB     DETM128
+        BRA     AS2
+AS1     LDX     #SZBANK
+        LDB     A,X
+        CMPA    #1
+        BEQ     AS1A
+        TFR     B,A
+        CLRB
+        BRA     AS2
+AS1A    TFR     B,A
+        LDB     #1
+AS2     STA     NBANKS
+        STB     MEM128
+        LDB     #64
+        MUL
+        STD     NBLKS
+        LSLB
+        ROLA
+        LSLB
+        ROLA
+        LSLB
+        ROLA
+        STD     KBYTES
+        TST     MEM128
+        BEQ     AS3
+        LDD     #128
+        STD     KBYTES
+AS3     LDA     NBANKS
+        DECA
+        STA     OMAX+O_SB
+        STA     OMAX+O_EB
+        STA     OPTS+O_EB
+        CLR     OPTS+O_SB
+        RTS
 
 ; ---------------------------------------------------------------------------
 ; MAPWIN / MAPSPR - map physical 8K block D (0-1023) into slot 2 / slot 3
@@ -871,7 +1007,14 @@ CLASS   PSHS    D
         BLO     CLNRM
         CMPD    #$3A
         BLO     CLSYS
-CLNRM   LDA     #1
+CLNRM   PSHS    X
+        LDX     #ALIASF
+        LDD     2,S
+        LDA     D,X
+        PULS    X
+        TSTA
+        BNE     CLABS           ; folds onto program/screen RAM - skip it
+        LDA     #1
         BRA     CLX
 CLLOW   TST     MEM128
         BEQ     CLNRM
@@ -907,6 +1050,46 @@ FN2     LDD     CURBLK
 ; ---------------------------------------------------------------------------
 ; Test 1: address uniqueness
 ; ---------------------------------------------------------------------------
+; ALCHK - make sure block D is not an alias of a program or screen block
+; (possible when a larger size is forced).  Writes the complement of the
+; reserved block's byte into the block under test and checks whether the
+; reserved block changed.  Original bytes are restored either way.
+ALCHK   JSR     MAPWIN
+        LDU     #RSVTAB
+AC1     LDD     ,U++
+        CMPD    #$FFFF
+        BEQ     ACX
+        LDX     ,U++
+        JSR     MAPSPR
+        LEAY    WIN,X
+        LDB     ,Y              ; block under test
+        LDA     $2000,Y         ; reserved block, same offset
+        COMA
+        STA     ,Y
+        CMPA    $2000,Y
+        PSHS    CC
+        STB     ,Y              ; restore
+        PULS    CC
+        BNE     AC1
+        LDX     #ALIASF         ; alias found
+        LDD     CURBLK
+        LEAX    D,X
+        LDA     #1
+        STA     ,X
+        LDD     #$3B
+        JSR     MAPSPR
+        LDA     $2000,Y         ; reserved byte (restored), expected unchanged
+        STA     EXPW
+        COMA
+        TFR     A,B
+        TFR     Y,X
+        PSHS    D,X
+        JSR     MARKBAD
+        PULS    D,X
+        JMP     BLKERR
+ACX     LDD     #$3B
+        JMP     MAPSPR
+
 UQWR    JSR     MAPWIN
         STD     WIN
         STD     WIN+$1FFC
@@ -938,7 +1121,39 @@ UQVF    JSR     MAPWIN
         JMP     MARKOK
 UQOK    RTS
 UQF     LDD     ,X
-        PSHS    D,X
+        CMPX    #WIN+2          ; only the plain signature words name a block
+        BEQ     UQF2
+        CMPX    #WIN+$1FFE
+        BEQ     UQF2
+        CMPD    NBLKS
+        BHS     UQF2
+        CMPD    CURBLK
+        BEQ     UQF2
+        PSHS    D
+        COMA
+        COMB
+        CMPD    2,X             ; complement there too = another block's signature
+        PULS    D
+        BNE     UQF2
+; block D's signature landed here: D is an alias of this block.  Blame D.
+        STD     ALBLK
+        LDX     #ALIASF
+        LEAX    D,X
+        LDA     #1
+        STA     ,X              ; skip D from now on
+        LDD     CURBLK
+        STD     EXPW            ; expected this block's own number
+        PSHS    D
+        LDD     ALBLK
+        STD     CURBLK
+        JSR     MARKBAD
+        LDX     #WIN
+        LDD     ALBLK
+        JSR     BLKERR          ; address reported in the aliasing block
+        PULS    D
+        STD     CURBLK
+        RTS
+UQF2    PSHS    D,X
         JSR     MARKBAD
         PULS    D,X
         JMP     BLKERR
@@ -1577,9 +1792,9 @@ SHOWST  LDB     #C_BLK
 
 ; BOARDNM - U = name string for detected memory type
 BOARDNM LDU     #BN_128
-        TST     MEM128
+        TST     DETM128
         BNE     BNX
-        LDA     NBANKS
+        LDA     DETBNK
         LDU     #BN_512
         CMPA    #1
         BEQ     BNX
@@ -1661,6 +1876,8 @@ SHOWLE  LDD     #C_RED*256+C_BLK
 ; ---------------------------------------------------------------------------
 ; Data
 ; ---------------------------------------------------------------------------
+RSVTAB  FDB     $38,$0100,$39,$1800
+        FDB     $30,$1F00,$31,$1F00,$32,$1F00,$33,$1F00,$FFFF
 MMUTAB  FCB     $38,$39,$3A,$3B,$30,$31,$32,$33
         FCB     $38,$39,$3A,$3B,$30,$31,$32,$33
 ;               blk  tbar wht  yel  grn  red  cyn  dgry lgry orng
@@ -1707,6 +1924,8 @@ S_MH1   FCC     "UP/DOWN:SELECT  LEFT/RIGHT:CHANGE"
         FCB     0
 S_MH2   FCC     "ENTER:START TEST"
         FCB     0
+S_DET   FCC     "   BANKS:"
+        FCB     0
 S_HELP  FCC     "SPACE:PAUSE BREAK:MENU S:SPEED"
         FCB     0
 SS_RUN  FCC     "RUNNING"
@@ -1724,6 +1943,7 @@ ITEMS   FDB     L_SPD,V_SPD,0
         FDB     L_NAT,V_NAT,0
         FDB     L_PAS,V_PAS,0
         FDB     L_ERL,V_ERL,0
+        FDB     L_MEM,V_MEM,0
         FDB     L_SB,0,0
         FDB     L_EB,0,0
         FDB     L_T1,V_OO,0
@@ -1738,6 +1958,8 @@ L_NAT   FCC     "6309 NATIVE MODE"
 L_PAS   FCC     "PASSES          "
         FCB     0
 L_ERL   FCC     "STOP AFTER ERRS "
+        FCB     0
+L_MEM   FCC     "MEMORY SIZE     "
         FCB     0
 L_SB    FCC     "FIRST 512K BANK "
         FCB     0
@@ -1794,14 +2016,30 @@ VE3     FCC     "100             "
 VE4     FCC     "1000            "
         FCB     0
 ERLTAB  FDB     0,1,10,100,1000
+V_MEM   FDB     VM0,VM1,VM2,VM3,VM4,VM5,VM6
+VM0     FCC     "AUTO (DETECTED) "
+        FCB     0
+VM1     FCC     "FORCE 128K      "
+        FCB     0
+VM2     FCC     "FORCE 512K      "
+        FCB     0
+VM3     FCC     "FORCE 1024K     "
+        FCB     0
+VM4     FCC     "FORCE 2048K     "
+        FCB     0
+VM5     FCC     "FORCE 4096K     "
+        FCB     0
+VM6     FCC     "FORCE 8192K     "
+        FCB     0
+SZBANK  FCB     0,1,1,2,4,8,16
 V_OO    FDB     VO0,VO1
 VO0     FCC     "OFF             "
         FCB     0
 VO1     FCC     "ON              "
         FCB     0
-;               spd nat pas erl sb eb t1 t2 t3 t4 t5
-DEFOPT  FCB     1,  0,  0,  0,  0, 0, 1, 1, 1, 1, 1
-OMAXT   FCB     2,  0,  6,  4,  0, 0, 1, 1, 1, 1, 1
+;               spd nat pas erl mem sb eb t1 t2 t3 t4 t5
+DEFOPT  FCB     1,  0,  0,  0,  0,  0, 0, 1, 1, 1, 1, 1
+OMAXT   FCB     2,  0,  6,  4,  6,  0, 0, 1, 1, 1, 1, 1
 BN_128  FCC     "STOCK GIME"
         FCB     0
 BN_512  FCC     "STOCK GIME"
@@ -1834,6 +2072,8 @@ S_NONE  FCC     "NONE"
 S_WR    FCC     "  WROTE:"
         FCB     0
 S_RD    FCC     " READ:"
+        FCB     0
+TN_ALI  FCC     "ALIAS CHECK   "
         FCB     0
 TN_UNQ  FCC     "ADDR UNIQUE   "
         FCB     0
@@ -1875,6 +2115,13 @@ ERREXP  RMB     1
 ERRACT  RMB     1
 ERRADR  RMB     3
 IS6309  RMB     1
+TOPB    RMB     1
+FLDS    RMB     1
+DETBNK  RMB     1
+DETM128 RMB     1
+DCNT    RMB     1
+ALBLK   RMB     2
+DETKB   RMB     2
 ISGZ    RMB     1
 CNTF    RMB     2
 CNTT    RMB     2
@@ -1906,6 +2153,8 @@ ERRCNT  RMB     2
 BADBLK  RMB     2
 CTAB    RMB     32
 STAT    RMB     1024
+ALIASF  RMB     1024
+DETTAB  RMB     16
 VAREND  EQU     *
 
         END     START

@@ -14,7 +14,7 @@ class Machine:
         s.t_us = 0.0                # emulated time
         s.next_fs = s.field_us      # next field sync
         s.fsflag = 0
-        s.nblocks = {'128k':16,'512k':64,'disto1m':128,'disto2m':256,'nocan4m':512,'nocan8m':1024}[model]
+        s.nblocks = {'boomxb':256,'128k':16,'512k':64,'disto1m':128,'disto2m':256,'nocan4m':512,'nocan8m':1024}[model]
         s.ram = bytearray(s.nblocks * 8192)
         s.mmu = [0x38+i for i in range(8)] * 2
         s.xbank = 0
@@ -26,7 +26,7 @@ class Machine:
         if s.model == '128k': return page & 15          # physical $30-$3F only
         if s.model == '512k': return page & 63
         if s.model == 'disto1m': return page & 127
-        if s.model == 'disto2m': return page & 255
+        if s.model in ('disto2m', 'boomxb'): return page & 255
         return page & (s.nblocks - 1)
     def xlate(s, a):
         task = s.io[0x91] & 1
@@ -60,6 +60,9 @@ class Machine:
             if 0xA0 <= r <= 0xAF:
                 hi = (s.xbank >> 4) & 3 if s.model.startswith('nocan') else 0
                 val = v if s.model != '128k' and s.model != '512k' else v & 0x3F
+                if s.model == 'boomxb' and s.xbank & 0x30:
+                    # hypothetical board: non-zero $FF9B bits 5:4 replace bank bits
+                    val = (v & 0x3F) | ((s.xbank & 0x30) << 2)
                 s.mmu[r - 0xA0] = (hi << 8) | val
             if r == 0x9B: s.xbank = v
             if r in (0x94, 0x95):

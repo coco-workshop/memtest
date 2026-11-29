@@ -1,7 +1,7 @@
 import sys; sys.path.insert(0,'tests')
 from keytest import *
 go('disto2m',[('run',400000),('shot','m_menu.png'),
-  ('key','DN'),('key','RT'),          # passes = 1
+  ('key','DN'),('key','DN'),('key','RT'),  # passes = 1
   ('key','DN'),('key','RT'),          # stop after 1 error
   ('key','DN'),('key','RT'),('key','RT'),  # first bank 2
   ('shot','m_menu2.png'),

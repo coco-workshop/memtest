@@ -25,5 +25,5 @@ def go(model, script, faults=None, shots=()):
                     c.step()
                     if i%4096==0 and rw(sym['PASS'])>=arg[0] and m.rd(sym['LASTK'])==0 and arg[1](m,rw): break
     print(model,'pc=%04X'%c.pc,'pass',rw(sym['PASS']),'errs',rw(sym['ERRCNT']),'bad',rw(sym['BADBLK']),
-          'opts',[m.rd(sym['OPTS']+i) for i in range(10)],'range %X-%X'%(rw(sym['STARTBLK']),rw(sym['ENDBLK'])))
+          'opts',[m.rd(sym['OPTS']+i) for i in range(11)],'range %X-%X'%(rw(sym['STARTBLK']),rw(sym['ENDBLK'])))
     return m,c

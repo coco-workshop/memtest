@@ -83,17 +83,18 @@ K_ENT   EQU     49
 K_BRK   EQU     51
 
 ; menu options (index into OPTS)
-NOPTS   EQU     10
+NOPTS   EQU     11
 O_SPD   EQU     0
-O_PAS   EQU     1
-O_ERL   EQU     2
-O_SB    EQU     3
-O_EB    EQU     4
-O_T1    EQU     5
-O_T2    EQU     6
-O_T3    EQU     7
-O_T4    EQU     8
-O_T5    EQU     9
+O_NAT   EQU     1
+O_PAS   EQU     2
+O_ERL   EQU     3
+O_SB    EQU     4
+O_EB    EQU     5
+O_T1    EQU     6
+O_T2    EQU     7
+O_T3    EQU     8
+O_T4    EQU     9
+O_T5    EQU     10
 
         ORG     $0E00
 
@@ -206,18 +207,21 @@ MENU    LDS     #STACK
 MN1     JSR     PRSTR
         LDD     #C_LGRY*256+C_BLK
         JSR     SETCOL
-        LDD     #2*256+170
+        LDD     #2*256+175
         STD     TCOL
         LDU     #S_MH1
         JSR     PRSTR
-        LDD     #2*256+181
+        LDD     #2*256+186
         STD     TCOL
         LDU     #S_MH2
         JSR     PRSTR
 ; option maxima
-        LDA     #1
-        ADDA    IS6309
-        STA     OMAX+O_SPD
+        LDA     IS6309
+        STA     OMAX+O_NAT
+        BNE     MN0
+        LDX     #V_NA
+        STX     ITEMS+O_NAT*6+2
+MN0
         LDA     NBANKS
         DECA
         STA     OMAX+O_SB
@@ -459,16 +463,22 @@ PA3     LDU     #SS_RUN
         LDA     #C_GRN
         JMP     SHOWST
 
-; SETSPD - apply speed option: 0 normal, 1 fast, 2 turbo (6309 native)
+; SETSPD - apply speed: 0 normal 0.89, 1 fast 1.79, 2 GIME-Z turbo 2.86 MHz
+; ($5A written to $FFD9 selects GIME-Z turbo; a stock GIME just runs fast)
+; plus optional 6309 native mode
 SETSPD  LDA     OPTS+O_SPD
         BNE     SS1
         STA     $FFD8           ; 0.89 MHz
         BRA     SS2
-SS1     STA     $FFD9           ; 1.79 MHz
+SS1     CLRB
+        CMPA    #2
+        BNE     SS1A
+        LDB     #$5A
+SS1A    STB     $FFD9           ; 1.79 MHz, or 2.86 MHz on GIME-Z if $5A
 SS2     TST     IS6309
         BEQ     SSX
-        CMPA    #2
-        BEQ     SS3
+        TST     OPTS+O_NAT
+        BNE     SS3
         FCB     $11,$3D,$00     ; LDMD #0 (6809 emulation mode)
         RTS
 SS3     FCB     $11,$3D,$01     ; LDMD #1 (6309 native mode)
@@ -1272,7 +1282,7 @@ DRAWUI  JSR     TITLE
         JSR     PRSTR
         LDD     #C_LGRY*256+C_BLK
         JSR     SETCOL
-        LDD     #28*256+Y_INFO
+        LDD     #26*256+Y_INFO
         STD     TCOL
         LDU     #S_CPU
         JSR     PRSTR
@@ -1343,13 +1353,18 @@ DU6     LDD     #0*256+Y_PASS
 ; SHOWSPD - CPU speed on info line
 SHOWSPD LDD     #C_WHT*256+C_BLK
         JSR     SETCOL
-        LDD     #32*256+Y_INFO
+        LDD     #30*256+Y_INFO
         STD     TCOL
         LDX     #SPDNM
         LDB     OPTS+O_SPD
         LSLB
         LDU     B,X
-        JMP     PRSTR
+        JSR     PRSTR
+        LDU     #S_NAT
+        TST     OPTS+O_NAT
+        BNE     SP1
+        LDU     #S_NONAT
+SP1     JMP     PRSTR
 
 ; SHOWST - U = state text, A = colour
 SHOWST  LDB     #C_BLK
@@ -1458,7 +1473,11 @@ S_RAM   FCC     "RAM:"
         FCB     0
 S_CPU   FCC     "CPU:"
         FCB     0
-S_6809  FCC     "MC6809  (TURBO NEEDS 6309)"
+S_6809  FCC     "MC6809"
+        FCB     0
+S_NAT   FCC     " NAT"
+        FCB     0
+S_NONAT FCC     "    "
         FCB     0
 S_6309  FCC     "HD6309"
         FCB     0
@@ -1487,6 +1506,7 @@ SP_T    FCC     "TURBO "
         FCB     0
 ; menu: label, value-name table (0 = hex digit), spare
 ITEMS   FDB     L_SPD,V_SPD,0
+        FDB     L_NAT,V_NAT,0
         FDB     L_PAS,V_PAS,0
         FDB     L_ERL,V_ERL,0
         FDB     L_SB,0,0
@@ -1497,6 +1517,8 @@ ITEMS   FDB     L_SPD,V_SPD,0
         FDB     L_T4,V_OO,0
         FDB     L_T5,V_OO,0
 L_SPD   FCC     "CPU SPEED       "
+        FCB     0
+L_NAT   FCC     "6309 NATIVE MODE"
         FCB     0
 L_PAS   FCC     "PASSES          "
         FCB     0
@@ -1521,7 +1543,13 @@ VS0     FCC     "NORMAL 0.89MHZ  "
         FCB     0
 VS1     FCC     "FAST 1.79MHZ    "
         FCB     0
-VS2     FCC     "TURBO 6309 NATV "
+VS2     FCC     "TURBO 2.86 GIMEZ"
+        FCB     0
+V_NAT   FDB     VN0,VO1
+VN0     FCC     "OFF             "
+        FCB     0
+V_NA    FDB     VNA
+VNA     FCC     "N/A ON 6809     "
         FCB     0
 V_PAS   FDB     VP0,VP1,VP2,VP3,VP4,VP5,VP6
 VP0     FCC     "CONTINUOUS      "
@@ -1556,9 +1584,9 @@ VO0     FCC     "OFF             "
         FCB     0
 VO1     FCC     "ON              "
         FCB     0
-;               spd pas erl sb eb t1 t2 t3 t4 t5
-DEFOPT  FCB     1,  0,  0,  0, 0, 1, 1, 1, 1, 1
-OMAXT   FCB     1,  6,  4,  0, 0, 1, 1, 1, 1, 1
+;               spd nat pas erl sb eb t1 t2 t3 t4 t5
+DEFOPT  FCB     1,  0,  0,  0,  0, 0, 1, 1, 1, 1, 1
+OMAXT   FCB     2,  0,  6,  4,  0, 0, 1, 1, 1, 1, 1
 BN_128  FCC     "STOCK GIME"
         FCB     0
 BN_512  FCC     "STOCK GIME"

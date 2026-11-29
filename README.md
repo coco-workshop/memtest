@@ -31,7 +31,8 @@ Size is detected at start-up in 512K steps. Video always stays in bank 0.
 
 | Option | Values |
 |--------|--------|
-| CPU speed | Normal 0.89 MHz, Fast 1.79 MHz, Turbo (6309 native mode at 1.79 MHz; only offered if a 6309 is detected) |
+| CPU speed | Normal 0.89 MHz, Fast 1.79 MHz, Turbo 2.86 MHz (GIME-Z 3.2×: writes `$5A` to `$FFD9`; a stock GIME just runs at Fast) |
+| 6309 native mode | Off / On. Available only when a 6309 is detected; works with any speed |
 | Passes | Continuous, 1, 2, 5, 10, 25, 100 |
 | Stop after errors | Never, 1, 10, 100, 1000. When reached the run pauses with `ERR LIM` |
 | First / last 512K bank | Limits the run to a range of banks |
@@ -45,7 +46,7 @@ Use UP/DOWN to select, LEFT/RIGHT to change, and ENTER to start.
 |-----|--------|
 | SPACE or P | Pause / resume |
 | BREAK | Back to the menu |
-| S | Cycle the CPU speed |
+| S | Cycle the CPU speed (Normal → Fast → Turbo) |
 
 When a run finishes, press SPACE to run again, or BREAK/ENTER for the menu.
 

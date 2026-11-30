@@ -45,7 +45,7 @@ The menu shows the CPU (6809/6309), the GIME type, and the measured clock for th
 
 GIME type is shown as `GIME86` or `GIME87`. `-XYZ` is added (for example `GIME87-XYZ`) when turbo works, which means an FPGA replacement such as GIME-X/Y/Z rather than an original chip.
 
-**GIME 86/87 detection:** a timer value N runs N+2 ticks on an '86 GIME and N+1 on an '87. Timer events are counted over 8 video fields at N=100 and N=200. The extra tick comes from the ratio of the two counts: k = (200·c2 − 100·c1)/(c1 − c2). Only GIME timing is involved (the timer and the field), so the CPU clock cancels out. That matters on FPGA GIMEs, whose CPU clock isn't exactly half the timer clock. The CPU IRQ stays masked, and the flag is polled and acknowledged through `$FF92`. An FPGA GIME reports whichever timer behaviour it copies. On real hardware, an original GIME87 read GIME87, and a GIME-Z read GIME87-XYZ, matching MemTest2023.
+**GIME 86/87 detection:** a timer value N runs N+2 ticks on an '86 GIME and N+1 on an '87. Timer events are counted over 8 video fields at N=100 and N=200. The extra tick comes from the ratio of the two counts: k = (200·c2 − 100·c1)/(c1 − c2). Only GIME timing is involved (the timer and the field), so the CPU clock cancels out. That matters on FPGA GIMEs, whose CPU clock isn't exactly half the timer clock. The CPU IRQ stays masked, and the flag is polled and acknowledged through `$FF92`. An FPGA GIME reports whichever timer behaviour it copies. On real hardware an original GIME87 read GIME87. A GIME-Z read GIME87-XYZ (counts 4749/2387, against 4749/2386 expected for an '87), matching MemTest2023.
 
 **GIME-Z detection:** a 13-cycle loop is counted over one video field. Field sync comes from the PIA0 CB1 flag (`$FF03` bit 7), so no interrupts are needed. This is done at Fast, then again after writing `$5A` to `$FFD9`. If the second count is more than 1.25× the first, turbo works. On a 50 Hz machine the MHz readout is corrected using the measured field length.
 
@@ -102,6 +102,8 @@ python3 tests/tSize.py # size detection, bad tag cell, forced 2048K on a 1MB boa
 Tested on a CoCo 3 with a 6309 and a GIME87. The program detected the CPU, the GIME revision and the 1.79/0.89 MHz clocks correctly. 6309 native mode worked.
 
 With a 2MB upgrade whose bank-select bit 7 was not getting through, AUTO detected 1024K. Forcing 2048K turned banks 2–3 completely red: every block there aliases onto banks 0–1. A Triad 2MB board in the same machine worked.
+
+An Athena board with a GIME-Z and a Triad 2MB board read `GIME87-XYZ`, 2.86 MHz at turbo, `RAM:2048K` and `BANKS:++++`.
 
 ![2MB board with a dead bank bit](docs/realhw-2mb-bank-bit7-fault.jpg)
 

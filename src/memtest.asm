@@ -729,6 +729,7 @@ MZ1B    PSHS    D               ; t = count/32
         ADDD    2,S
         SUBD    ,S++            ; - count/32
         LEAS    2,S
+        ADDD    #32             ; round to nearest
         LSRA                    ; / 64
         RORB
         LSRA
@@ -1958,9 +1959,9 @@ S_MZUNK FCC     "?.??MHZ"
 MZTAB   FDB     100,10,1
 S_MH1   FCC     "UP/DOWN:SELECT  LEFT/RIGHT:CHANGE"
         FCB     0
-S_MH2   FCC     "ENTER:START TEST"
+S_MH2   FCC     "ENTER:START"
         FCB     0
-S_DET   FCC     "   BANKS:"
+S_DET   FCC     "  BANKS:"
         FCB     0
 S_HELP  FCC     "SPACE:PAUSE BREAK:MENU S:SPEED"
         FCB     0

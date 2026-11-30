@@ -242,13 +242,30 @@ MN1     JSR     PRSTR
         JSR     PRSTR
         LDD     #C_WHT*256+C_BLK
         JSR     SETCOL
+; one symbol per bank: + answered, - no answer, 1-7 partly.
+; 4 banks unless memory above 2MB was found, then all 16
+        LDA     #3
+        LDB     DETBNK
+        CMPB    #4
+        BLS     MND0
+        LDA     #15
+MND0    STA     TMPN
         LDX     #DETTAB
         CLRB
 MND1    LDA     B,X
-        JSR     PRNIB
+        CMPA    #8
+        BNE     MND2
+        LDA     #'+
+        BRA     MND4
+MND2    TSTA
+        BNE     MND3
+        LDA     #'-
+        BRA     MND4
+MND3    ADDA    #'0
+MND4    JSR     PRCHR
         INCB
-        CMPB    #16
-        BLO     MND1
+        CMPB    TMPN
+        BLS     MND1
 ; option maxima
         LDA     #1
         ADDA    ISGZ

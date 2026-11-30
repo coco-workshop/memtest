@@ -33,7 +33,7 @@ Forcing a larger size is safe. Each pass begins with an alias check: any block t
 
 | Option | Values |
 |--------|--------|
-| CPU speed | Normal 0.89 MHz, Fast 1.79 MHz, Turbo 2.86 MHz (GIME-Z 3.2×: writes `$5A` to `$FFD9`; offered only when a GIME-Z is detected) |
+| CPU speed | 0.89, 1.79 or 2.86 MHz. 2.86 is GIME-Z turbo (writes `$5A` to `$FFD9`), offered only when turbo is detected |
 | 6309 native mode | Off / On. Available only when a 6309 is detected; works with any speed |
 | Passes | Continuous, 1, 2, 5, 10, 25, 100 |
 | Stop after errors | Never, 1, 10, 100, 1000. When reached the run pauses with `ERR LIM` |
@@ -41,7 +41,7 @@ Forcing a larger size is safe. Each pass begins with an alias check: any block t
 | First / last 512K bank | Limits the run to a range of banks |
 | Tests | Each test can be switched on or off |
 
-The menu shows the CPU (6809/6309), the GIME type, and the measured clock for the current setting. The run screen also shows the measured clock.
+The menu shows the CPU (6809/6309), the GIME type, and the measured clock for the current setting. The run screen also shows the measured clock, plus `NAT` when 6309 native mode is on. The clock is measured with 6809 cycle timing against the video frame, so native mode doesn't inflate it.
 
 GIME type is shown as `GIME86` or `GIME87`. `-XYZ` is added (for example `GIME87-XYZ`) when turbo works, which means an FPGA replacement such as GIME-X/Y/Z rather than an original chip.
 
@@ -57,7 +57,7 @@ Use the arrow keys to select (UP/DOWN) and change (LEFT/RIGHT) options, and ENTE
 |-----|--------|
 | SPACE or P | Pause / resume |
 | BREAK | Back to the menu |
-| S | Cycle the CPU speed (Normal → Fast → Turbo) |
+| S | Cycle the CPU speed (0.89 → 1.79 → 2.86 MHz) |
 
 When a run finishes, press SPACE to run again, or BREAK/ENTER for the menu.
 
@@ -74,7 +74,7 @@ The program's own blocks (`$38–$39`) are marked SYS and are not tested.
 
 Errors show the 23-bit physical address, the byte written and the byte read.
 
-![2MB run with an injected fault](docs/run-2mb-fault.png)
+![2MB run in the emulator with one injected stuck bit in bank 2](docs/run-2mb-fault.png)
 
 ## Building
 

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Daniel Spears - https://github.com/coco-workshop/memtest
 import sys; sys.path.insert(0,'tests')
 from keytest import *
 go('disto2m',[('run',400000),('shot','m_menu.png'),

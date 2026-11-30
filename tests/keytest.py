@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Daniel Spears - https://github.com/coco-workshop/memtest
 import sys, re; sys.path.insert(0,'tools')
 from emu6809 import *
 sym={}

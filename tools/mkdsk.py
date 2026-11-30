@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Daniel Spears - https://github.com/coco-workshop/memtest
 """Build a 35-track single-sided Disk Extended Color BASIC .DSK image.
 usage: mkdsk.py out.dsk NAME.EXT:type:ascii:hostfile ..."""
 import sys

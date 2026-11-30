@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Daniel Spears - https://github.com/coco-workshop/memtest
 """Minimal 6809 + CoCo 3 GIME memory model for testing memtest.bin.
 Memory models: '128k', '512k', 'disto1m', 'disto2m', 'nocan8m'."""
 import sys

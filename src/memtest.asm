@@ -1,3 +1,5 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Copyright (c) 2026 Daniel Spears - https://github.com/coco-workshop/memtest
 ; ===========================================================================
 ;  CoCo 3 Graphical Memory Tester  -  128K / 512K / 1MB ... 2MB ... 8MB
 ;  320x200 16-colour GIME graphics mode

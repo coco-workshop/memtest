@@ -111,3 +111,11 @@ Tell-tale patterns:
 - **Whole 512K rows red, last error in that bank:** a bank-select line isn't reaching the RAM. Check the bank header and cable, the latch for that data bit, and the RAM's top address line.
 - **Scattered red blocks:** RAM cells or chips. The LAST ERROR line shows the 23-bit address and which bits differ.
 - **Errors only at the higher clock:** timing margin, not bad RAM.
+
+## Credits
+
+Thanks to **Glen Hewlett (Nowhere Man)** for [MemTest2023+](https://github.com/nowhereman999/CoCo3_MemTest2023), the CoCo 3 memory tester used as the reference while developing this one. Thanks also to **John Kowalski (Sock Master)** for his GIME register reference. See [LICENSING.md](LICENSING.md#credits) for details.
+
+## License
+
+Copyright (c) 2026 Daniel Spears. Software is licensed under GPL-3.0-or-later and documentation under CC BY-SA 4.0. See [LICENSING.md](LICENSING.md).

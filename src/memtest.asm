@@ -675,25 +675,61 @@ PZ1     JSR     MEASURE
         BNE     MZ1
         LDU     #S_MZUNK
         JMP     PRSTR
-MZ1     LDX     CNTF            ; 50 Hz (PAL) field is 6/5 longer
+; GIME fields: 263 lines NTSC, 313 lines PAL, 228 ticks (2 CPU cycles at
+; 1.79 MHz) per line.  hundredths of MHz = count * 13 * field rate / 10000
+;   NTSC: count * 0.0776 ~= (count*5 - count/32) / 64
+;   PAL : scale count by 263/313 first, ~= count - count*5/32 - count/256
+MZ1     LDX     CNTF
         CMPX    #2500
         BLO     MZ1B
-        PSHS    D               ; count -= count/6
-        LDX     #0
-MZ1A    SUBD    #6
-        BCS     MZ1C
-        LEAX    1,X
-        BRA     MZ1A
-MZ1C    PULS    D
-        PSHS    X
-        SUBD    ,S++
-MZ1B    PSHS    D               ; hundredths of MHz = count * 5 / 64
+        PSHS    D               ; PAL: count -= (count/32)*5
+        LSRA
+        RORB
+        LSRA
+        RORB
+        LSRA
+        RORB
+        LSRA
+        RORB
+        LSRA
+        RORB
+        PSHS    D
         LSLB
         ROLA
         LSLB
         ROLA
         ADDD    ,S++
+        PSHS    D
+        LDD     2,S
+        SUBD    ,S++            ; r = count - (count/32)*5
+        PSHS    D
+        LDB     2,S             ; count/256
+        CLRA
+        PSHS    D
+        LDD     2,S
+        SUBD    ,S++            ; r - count/256  (total ~ count*263/313)
+        LEAS    4,S
+MZ1B    PSHS    D               ; t = count/32
         LSRA
+        RORB
+        LSRA
+        RORB
+        LSRA
+        RORB
+        LSRA
+        RORB
+        LSRA
+        RORB
+        PSHS    D
+        LDD     2,S             ; count*5
+        LSLB
+        ROLA
+        LSLB
+        ROLA
+        ADDD    2,S
+        SUBD    ,S++            ; - count/32
+        LEAS    2,S
+        LSRA                    ; / 64
         RORB
         LSRA
         RORB

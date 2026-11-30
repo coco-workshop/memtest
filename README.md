@@ -97,4 +97,15 @@ python3 tests/tGime.py # GIME86/87 (NTSC+PAL) and -XYZ detection
 python3 tests/tSize.py # size detection, bad tag cell, forced 2048K on a 1MB board
 ```
 
-So far it has been tested only in this emulator, not in XRoar or on real hardware.
+## Real hardware results
+
+Tested on a CoCo 3 with a 6309 and a GIME87. The program detected the CPU, the GIME revision and the 1.79/0.89 MHz clocks correctly. 6309 native mode worked.
+
+With a 2MB upgrade whose bank-select bit 7 was not getting through, AUTO detected 1024K. Forcing 2048K turned banks 2–3 completely red: every block there aliases onto banks 0–1. A Triad 2MB board in the same machine worked.
+
+![2MB board with a dead bank bit](docs/realhw-2mb-bank-bit7-fault.jpg)
+
+Tell-tale patterns:
+- **Whole 512K rows red, last error in that bank:** a bank-select line isn't reaching the RAM. Check the bank header and cable, the latch for that data bit, and the RAM's top address line.
+- **Scattered red blocks:** RAM cells or chips. The LAST ERROR line shows the 23-bit address and which bits differ.
+- **Errors only at the higher clock:** timing margin, not bad RAM.

@@ -7,7 +7,7 @@ class Machine:
     def __init__(s, model='512k', faults=None, gimez=False, cpu6309=False, rev=87, pal=False):
         s.model = model
         s.rev = rev                 # GIME revision: timer N runs N+2 ('86) / N+1 ('87) ticks
-        s.field_us = 20000.0 if pal else 16683.0
+        s.field_us = (313 if pal else 263) * 228 / 3.579545   # GIME field length
         s.tmr_n = 0; s.tmr_next = None; s.tmr_flag = 0
         s.gimez = gimez
         s.mhz = 0.894886            # current CPU clock

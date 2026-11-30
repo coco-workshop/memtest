@@ -230,14 +230,12 @@ MN1     JSR     PRSTR
         JSR     SHOWMHZ
         LDD     #C_LGRY*256+C_BLK
         JSR     SETCOL
-        LDD     #2*256+175
+        LDD     #1*256+175
         STD     TCOL
         LDU     #S_MH1
         JSR     PRSTR
-        LDD     #2*256+186
+        LDD     #1*256+186
         STD     TCOL
-        LDU     #S_MH2
-        JSR     PRSTR
         LDU     #S_DET
         JSR     PRSTR
         LDD     #C_WHT*256+C_BLK
@@ -266,6 +264,10 @@ MND4    JSR     PRCHR
         INCB
         CMPB    TMPN
         BLS     MND1
+        LDD     #C_LGRY*256+C_BLK
+        JSR     SETCOL
+        LDU     #S_DKEY
+        JSR     PRSTR
 ; option maxima
         LDA     #1
         ADDA    ISGZ
@@ -1974,11 +1976,11 @@ S_MHZ   FCC     "MHZ"
 S_MZUNK FCC     "?.??MHZ"
         FCB     0
 MZTAB   FDB     100,10,1
-S_MH1   FCC     "UP/DOWN:SELECT  LEFT/RIGHT:CHANGE"
+S_MH1   FCC     "ARROWS:SELECT/CHANGE  ENTER:START"
         FCB     0
-S_MH2   FCC     "ENTER:START"
+S_DET   FCC     "BANKS:"
         FCB     0
-S_DET   FCC     "  BANKS:"
+S_DKEY  FCC     "  + OK  - MISSING"
         FCB     0
 S_HELP  FCC     "SPACE:PAUSE BREAK:MENU S:SPEED"
         FCB     0

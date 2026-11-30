@@ -25,7 +25,7 @@ The program takes over the machine. Use reset to return to BASIC.
 | 1MB – 2MB | Disto-style boards | MMU register bits 7:6 |
 | up to 8MB | NoCan3-style boards | `$FF9B` bits 5:4, latched on the next MMU write |
 
-Size is detected at start-up in 512K steps. Eight tags are written across the first block of each bank. A bank counts as present if at least 5 come back, so one bad cell can't hide it. Banks 0–3 are probed with the MMU bits only, with `$FF9B` left at 0. Banks 4–15 are probed through `$FF9B` only once all four answer. The menu's `BANKS:` line has one symbol per probed bank: `+` means all 8 tags came back, `-` means none did (bank absent or folding onto another), and a digit 1–7 means it answered only partly (suspect bad cells). Up to 2MB shows 4 symbols; 16 appear only when memory above 2MB is found. A healthy 2MB board shows `++++`. The board with a dead bank bit 7 showed `++--`. Video always stays in bank 0.
+Size is detected at start-up in 512K steps. Eight tags are written across the first block of each bank. A bank counts as present if at least 5 come back, so one bad cell can't hide it. Banks 0–3 are probed with the MMU bits only, with `$FF9B` left at 0. Banks 4–15 are probed through `$FF9B` only once all four answer. The menu's bottom line, for example `BANKS:++--  + OK  - MISSING`, has one symbol per 512K bank: `+` means all 8 tags came back, `-` means none did (bank absent or folding onto another), and a digit 1–7 means it answered only partly (suspect bad cells). Up to 2MB shows 4 symbols; 16 appear only when memory above 2MB is found. A healthy 2MB board shows `++++`. The board with a dead bank bit 7 showed `++--`. Video always stays in bank 0.
 
 Forcing a larger size is safe. Each pass begins with an alias check: any block that folds onto the program or screen RAM is marked bad and skipped. The uniqueness test then blames the block whose signature appeared somewhere else, so on a board that only decodes 1MB, banks 2–3 turn red, not banks 0–1.
 
@@ -49,7 +49,7 @@ GIME type is shown as `GIME86` or `GIME87`. `-XYZ` is added (for example `GIME87
 
 **GIME-Z detection:** a 13-cycle loop is counted over one video field. Field sync comes from the PIA0 CB1 flag (`$FF03` bit 7), so no interrupts are needed. This is done at Fast, then again after writing `$5A` to `$FFD9`. If the second count is more than 1.25× the first, turbo works. On a 50 Hz machine the MHz readout is corrected using the measured field length.
 
-Use UP/DOWN to select, LEFT/RIGHT to change, and ENTER to start.
+Use the arrow keys to select (UP/DOWN) and change (LEFT/RIGHT) options, and ENTER to start.
 
 ## Keys during a run
 

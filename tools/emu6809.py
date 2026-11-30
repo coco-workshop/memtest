@@ -72,7 +72,7 @@ class Machine:
                 s.tmr_period = ticks / 3.579545
                 s.tmr_next = s.t_us + s.tmr_period if s.tmr_n and (s.io[0x91] & 0x20) else None
             if r == 0xD8: s.mhz = 0.894886
-            if r == 0xD9: s.mhz = 2.863636 if (s.gimez and v == 0x5A) else 1.789773
+            if r == 0xD9: s.mhz = 2.863636 if (s.gimez and v == 0x5A) else (1.799 if s.gimez else 1.789773)
             s.io[r] = v
             return
         s.ram[s.xlate(a)] = v

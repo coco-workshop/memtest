@@ -609,43 +609,31 @@ GN2     LDU     ,X
         RTS
 
 ; REVDET - tell a 1986 GIME from a 1987 GIME.
-; Timer value N runs N+2 ticks on an '86 GIME and N+1 on an '87 GIME
-; (3.58 MHz ticks).  With N=70 count timer events over one video field:
-; '86 = F/72, '87 = F/71 where F = field length in ticks.  F is known from
-; the fast-speed loop count (13 cycles = 26 ticks per loop), so the
-; midpoint threshold F/71.5 = CNTF*26/71.5 = CNTF*4/11 (works NTSC or PAL).
-; Counted over 4 fields:  NTSC '86 ~3319  '87 ~3365  threshold ~3339
+; Timer value N runs N+k ticks: k=2 on an '86 GIME, k=1 on an '87.
+; Count timer events over 8 video fields at N=100 (c1) and N=200 (c2):
+;   c1 = 8F/(100+k), c2 = 8F/(200+k)  ->  k = (200*c2 - 100*c1)/(c1 - c2)
+; Only GIME-made timing is involved (timer and field), so the CPU clock
+; does not matter - important on FPGA GIMEs whose CPU clock is not
+; exactly half the timer clock.  Decide k > 1.5:
+;   '86  if  403*c2 > 203*c1
+; Periods are >= 101 ticks (~50 CPU cycles), well above the poll loop.
 ; CPU IRQ stays masked in CC; reading $FF92 acknowledges the timer flag.
 REVDET  CLR     GREV
         LDD     CNTF
         LBEQ    RVX             ; no field sync - can't measure
         CLRA
-        STA     $FFD9           ; fast: poll loop must beat the timer
+        STA     $FFD9           ; fast
         LDA     #$20
         STA     INIT1           ; timer source 279 ns, task 0
         STA     IRQEN           ; timer IRQ enable (CPU masks it)
         LDA     #$6C
         STA     INIT0           ; $4C + GIME IRQ enable
-        LDD     #70
-        STA     $FF94
-        STB     $FF95
-        LDA     $FF02
-RV1     LDA     $FF03           ; wait for field sync
-        BPL     RV1
-        LDA     $FF02
-        LDA     $FF92
-        LDA     #4              ; count over 4 fields
-        STA     FLDS
-        LDX     #0
-RV2     LDA     $FF92           ; 5  read + acknowledge
-        ANDA    #$20            ; 2
-        BEQ     RV3             ; 3
-        LEAX    1,X             ; 5
-RV3     LDA     $FF03           ; 5
-        BPL     RV2             ; 3
-        LDA     $FF02
-        DEC     FLDS
-        BNE     RV2
+        LDD     #100
+        JSR     TCOUNT
+        STX     CNTR
+        LDD     #200
+        JSR     TCOUNT
+        STX     CNTR2
         CLR     $FF94           ; stop timer
         CLR     $FF95
         CLR     IRQEN
@@ -653,29 +641,63 @@ RV3     LDA     $FF03           ; 5
         STA     INIT0
         CLR     INIT1
         LDA     $FF92
-        STX     CNTR
-        LDD     CNTF            ; threshold = 4 fields * CNTF*4/11
-        LSLB
-        ROLA
-        LSLB
-        ROLA
-        LSLB
-        ROLA
-        LSLB
-        ROLA
-        LDX     #0
-RV4A    SUBD    #11
-        BCS     RV4B
-        LEAX    1,X
-        BRA     RV4A
-RV4B    TFR     X,D
-RV4     CMPD    CNTR
-        BHI     RV86            ; fewer events -> longer period -> '86
-        LDA     #87
+        LDX     CNTR2           ; T24 = 403 * c2
+        LDY     #403
+        JSR     MULADD
+        LDD     ACC24
+        STD     T24
+        LDA     ACC24+2
+        STA     T24+2
+        LDX     CNTR            ; ACC24 = 203 * c1
+        LDY     #203
+        JSR     MULADD
+        LDA     T24
+        CMPA    ACC24
+        BHI     RV86
+        BLO     RV87
+        LDD     T24+1
+        CMPD    ACC24+1
+        BHI     RV86
+RV87    LDA     #87
         BRA     RV5
 RV86    LDA     #86
 RV5     STA     GREV
 RVX     RTS
+
+; TCOUNT - D = timer value. X = timer events counted over 8 video fields
+TCOUNT  STA     $FF94
+        STB     $FF95
+        LDA     $FF02
+TKW     LDA     $FF03           ; wait for field sync
+        BPL     TKW
+        LDA     $FF02
+        LDA     $FF92
+        LDA     #8
+        STA     FLDS
+        LDX     #0
+TK2     LDA     $FF92           ; read + acknowledge
+        ANDA    #$20
+        BEQ     TK3
+        LEAX    1,X
+TK3     LDA     $FF03
+        BPL     TK2
+        LDA     $FF02
+        DEC     FLDS
+        BNE     TK2
+        RTS
+
+; MULADD - ACC24 = X * Y (24-bit, by repeated addition; Y > 0)
+MULADD  CLR     ACC24
+        CLR     ACC24+1
+        CLR     ACC24+2
+MA1     TFR     X,D
+        ADDD    ACC24+1
+        STD     ACC24+1
+        BCC     MA2
+        INC     ACC24
+MA2     LEAY    -1,Y
+        BNE     MA1
+        RTS
 
 ; SHOWMHZ - measure current clock and show it on the menu CPU line
 SHOWMHZ LDD     #C_YEL*256+C_BLK
@@ -2182,6 +2204,9 @@ ISGZ    RMB     1
 CNTF    RMB     2
 CNTT    RMB     2
 CNTR    RMB     2
+CNTR2   RMB     2
+T24     RMB     3
+ACC24   RMB     3
 GREV    RMB     1
 LASTK   RMB     1
 KCOL    RMB     1

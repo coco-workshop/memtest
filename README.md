@@ -45,7 +45,7 @@ The menu shows the CPU (6809/6309), the GIME type, and the measured clock for th
 
 GIME type is shown as `GIME86` or `GIME87`. `-XYZ` is added (for example `GIME87-XYZ`) when turbo works, which means an FPGA replacement such as GIME-X/Y/Z rather than an original chip.
 
-**GIME 86/87 detection:** the GIME timer is set to N=70 on the 3.58 MHz source. An '86 runs it for N+2 ticks and an '87 for N+1, so the timer-event count over one video field differs by about 1.4%. The CPU IRQ stays masked, and the flag is polled and acknowledged through `$FF92`. The threshold comes from the measured field length, so it works on NTSC and PAL. An FPGA GIME reports whichever timer behaviour it copies.
+**GIME 86/87 detection:** a timer value N runs N+2 ticks on an '86 GIME and N+1 on an '87. Timer events are counted over 8 video fields at N=100 and N=200. The extra tick comes from the ratio of the two counts: k = (200·c2 − 100·c1)/(c1 − c2). Only GIME timing is involved (the timer and the field), so the CPU clock cancels out. That matters on FPGA GIMEs, whose CPU clock isn't exactly half the timer clock. The CPU IRQ stays masked, and the flag is polled and acknowledged through `$FF92`. An FPGA GIME reports whichever timer behaviour it copies. On real hardware, an original GIME87 read GIME87, and a GIME-Z read GIME87-XYZ, matching MemTest2023.
 
 **GIME-Z detection:** a 13-cycle loop is counted over one video field. Field sync comes from the PIA0 CB1 flag (`$FF03` bit 7), so no interrupts are needed. This is done at Fast, then again after writing `$5A` to `$FFD9`. If the second count is more than 1.25× the first, turbo works. On a 50 Hz machine the MHz readout is corrected using the measured field length.
 

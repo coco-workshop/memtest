@@ -228,6 +228,21 @@ MN1     JSR     PRSTR
         JSR     GIMENM
         JSR     PRSTR
         JSR     SHOWMHZ
+; raw GIME timer counts (diagnostic): events in 8 fields at N=100 / N=200
+        LDD     #C_DGRY*256+C_BLK
+        JSR     SETCOL
+        LDD     #2*256+34
+        STD     TCOL
+        LDU     #S_TMR
+        JSR     PRSTR
+        LDD     CNTR
+        JSR     PRDECL
+        LDA     #'/
+        JSR     PRCHR
+        LDD     CNTR2
+        JSR     PRDECL
+        LDU     #S_TMR2
+        JSR     PRSTR
         LDD     #C_LGRY*256+C_BLK
         JSR     SETCOL
         LDD     #1*256+175
@@ -1977,6 +1992,10 @@ S_NAT   FCC     " NAT"
 S_NONAT FCC     "    "
         FCB     0
 S_6309  FCC     "HD6309"
+        FCB     0
+S_TMR   FCC     "TIMER:"
+        FCB     0
+S_TMR2  FCC     ""
         FCB     0
 S_GIME  FCC     " GIME:"
         FCB     0
